@@ -1,0 +1,48 @@
+name: Sector A scan
+
+on:
+  schedule:
+    # Her 5 dk kontrol. Saat filtresi scanner içinde Europe/Istanbul ile.
+    # GitHub scheduled workflows UTC'dir; gecikme olabilir.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: 'Karar ver ama abone mesajı gönderme'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sector-a-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Scan SECTOR A and notify worker
+        run: node scripts/scan-sector-a.mjs
+        env:
+          SOURCE_URL: 'https://shmkapadokya.kapadokya.edu.tr/'
+          NOTIFICATION_WORKER_URL: ${{ secrets.NOTIFICATION_WORKER_URL }}
+          WORKER_SHARED_SECRET: ${{ secrets.WORKER_SHARED_SECRET }}
+          SCAN_TIMEZONE: 'Europe/Istanbul'
+          SCAN_START_HOUR: '4'
+          SCAN_END_HOUR: '17'
+          SCAN_INTERVAL_MINUTES: '5'
+          # Scheduled çalışmalarda manuel dispatch dryRun=true'yu ezme.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dryRun || false }}
